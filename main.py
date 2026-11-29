@@ -3,200 +3,307 @@ import os
 import subprocess
 from tkinter import filedialog, messagebox
 import customtkinter as ctk
+import tienda  # Asegúrate de tener tienda.py en la misma carpeta
 
-ctk.set_appearance_mode("dark")
+# Configuración visual general
+ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
 
-CONFIG_FILE = "opti_library.json"
+ARCHIVO_JUEGOS_MANUALES = "juegos_manuales.json"
 
 
-class OptiProjectsLauncher(ctk.CTk):
+class LauncherApp(ctk.CTk):
 
   def __init__(self):
     super().__init__()
-    self.title("OptiProjects Launcher")
-    self.geometry("950x580")
+
+    self.title("Mi Launcher Gamer")
+    self.geometry("950x600")
     self.minsize(800, 500)
 
-    self.games = self.load_games()
-    self.selected_index = 0 if self.games else None
-
+    # Configurar cuadrícula principal (Barra lateral izquierda + Contenido derecha)
     self.grid_columnconfigure(1, weight=1)
     self.grid_rowconfigure(0, weight=1)
 
-    # Panel lateral
-    self.sidebar = ctk.CTkFrame(self, width=250, corner_radius=0)
+    # --- BARRA LATERAL (MENÚ) ---
+    self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0)
     self.sidebar.grid(row=0, column=0, sticky="nsew")
-    self.sidebar.grid_rowconfigure(2, weight=1)
+    self.sidebar.grid_rowconfigure(4, weight=1)
 
-    self.logo = ctk.CTkLabel(
-        self.sidebar,
-        text="OPTIPROJECTS\nLAUNCHER",
-        font=ctk.CTkFont(size=20, weight="bold"),
-        text_color="#38bdf8",
+    self.logo_label = ctk.CTkLabel(
+        self.sidebar, text="🚀 MI LAUNCHER", font=("Arial", 20, "bold")
     )
-    self.logo.grid(row=0, column=0, padx=20, pady=(20, 10))
+    self.logo_label.grid(row=0, column=0, padx=20, pady=(25, 30))
 
-    self.add_btn = ctk.CTkButton(
+    self.btn_biblioteca = ctk.CTkButton(
         self.sidebar,
-        text="+ Añadir Juego (.exe)",
-        command=self.add_game,
+        text="📚 Biblioteca",
+        height=40,
+        font=("Arial", 14, "bold"),
+        command=self.mostrar_biblioteca,
+    )
+    self.btn_biblioteca.grid(row=1, column=0, padx=20, pady=10, sticky="ew")
+
+    self.btn_tienda = ctk.CTkButton(
+        self.sidebar,
+        text="🛒 Tienda",
+        height=40,
+        font=("Arial", 14, "bold"),
         fg_color="#1e293b",
         hover_color="#334155",
+        command=self.mostrar_tienda,
     )
-    self.add_btn.grid(row=1, column=0, padx=15, pady=10, sticky="ew")
+    self.btn_tienda.grid(row=2, column=0, padx=20, pady=10, sticky="ew")
 
-    self.game_list_frame = ctk.CTkScrollableFrame(
-        self.sidebar, label_text="BIBLIOTECA DE OPTI"
+    self.btn_agregar_pc = ctk.CTkButton(
+        self.sidebar,
+        text="+ Agregar de mi PC",
+        height=35,
+        fg_color="transparent",
+        border_width=1,
+        command=self.agregar_juego_manual,
     )
-    self.game_list_frame.grid(row=2, column=0, padx=10, pady=10, sticky="nsew")
+    self.btn_agregar_pc.grid(row=5, column=0, padx=20, pady=20, sticky="ew")
 
-    # Panel principal
-    self.main_view = ctk.CTkFrame(self, corner_radius=12, fg_color="#0f172a")
-    self.main_view.grid(row=0, column=1, padx=20, pady=20, sticky="nsew")
-    self.main_view.grid_rowconfigure(1, weight=1)
-    self.main_view.grid_columnconfigure(0, weight=1)
+    # --- CONTENEDOR PRINCIPAL DERECHO ---
+    self.contenedor = ctk.CTkFrame(self, corner_radius=0, fg_color="#0f172a")
+    self.contenedor.grid(row=0, column=1, sticky="nsew")
 
-    self.banner = ctk.CTkFrame(
-        self.main_view, height=180, fg_color="#1e293b", corner_radius=10
-    )
-    self.banner.grid(row=0, column=0, padx=20, pady=20, sticky="ew")
+    # Iniciar mostrando la Biblioteca
+    self.mostrar_biblioteca()
 
-    self.game_title = ctk.CTkLabel(
-        self.banner,
-        text="Bienvenido a OptiProjects",
-        font=ctk.CTkFont(size=28, weight="bold"),
-    )
-    self.game_title.place(relx=0.04, rely=0.35)
-
-    self.game_path_label = ctk.CTkLabel(
-        self.banner,
-        text="Añade tus juegos de Opti desde el panel izquierdo.",
-        font=ctk.CTkFont(size=12),
-        text_color="#94a3b8",
-    )
-    self.game_path_label.place(relx=0.04, rely=0.65)
-
-    self.action_bar = ctk.CTkFrame(self.main_view, fg_color="transparent")
-    self.action_bar.grid(row=1, column=0, padx=20, pady=10, sticky="new")
-
-    self.play_btn = ctk.CTkButton(
-        self.action_bar,
-        text="▶ JUGAR",
-        width=180,
-        height=48,
-        font=ctk.CTkFont(size=18, weight="bold"),
-        fg_color="#16a34a",
-        hover_color="#15803d",
-        command=self.launch_game,
-    )
-    self.play_btn.pack(side="left", padx=(0, 15))
-
-    self.remove_btn = ctk.CTkButton(
-        self.action_bar,
-        text="Quitar de la lista",
-        width=130,
-        height=48,
-        fg_color="#7f1d1d",
-        hover_color="#991b1b",
-        command=self.remove_game,
-    )
-    self.remove_btn.pack(side="left")
-
-    self.refresh_ui()
-
-  def load_games(self):
-    if os.path.exists(CONFIG_FILE):
-      try:
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-          return json.load(f)
-      except Exception:
-        return []
-    return []
-
-  def save_games(self):
-    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-      json.dump(self.games, f, indent=2, ensure_ascii=False)
-
-  def add_game(self):
-    exe_path = filedialog.askopenfilename(
-        title="Selecciona el ejecutable del juego de Opti",
-        filetypes=[("Ejecutables", "*.exe"), ("Todos los archivos", "*.*")],
-    )
-    if not exe_path:
-      return
-    default_name = os.path.splitext(os.path.basename(exe_path))[0]
-    dialog = ctk.CTkInputDialog(
-        text="Nombre del juego en OptiProjects:", title="Nuevo Juego"
-    )
-    user_input = dialog.get_input()
-    name = (
-        user_input.strip()
-        if user_input and user_input.strip()
-        else default_name
-    )
-    self.games.append({"name": name, "path": exe_path})
-    self.save_games()
-    self.selected_index = len(self.games) - 1
-    self.refresh_ui()
-
-  def remove_game(self):
-    if self.selected_index is None or not self.games:
-      return
-    self.games.pop(self.selected_index)
-    self.save_games()
-    self.selected_index = 0 if self.games else None
-    self.refresh_ui()
-
-  def select_game(self, index):
-    self.selected_index = index
-    self.refresh_ui()
-
-  def refresh_ui(self):
-    for widget in self.game_list_frame.winfo_children():
+  def limpiar_contenedor(self):
+    for widget in self.contenedor.winfo_children():
       widget.destroy()
 
-    for idx, game in enumerate(self.games):
-      is_selected = idx == self.selected_index
-      btn = ctk.CTkButton(
-          self.game_list_frame,
-          text=game["name"],
-          anchor="w",
-          fg_color="#2563eb" if is_selected else "transparent",
-          hover_color="#1d4ed8" if is_selected else "#1e293b",
-          command=lambda i=idx: self.select_game(i),
-      )
-      btn.pack(fill="x", pady=2)
-
-    if self.selected_index is not None and self.games:
-      current = self.games[self.selected_index]
-      self.game_title.configure(text=current["name"])
-      self.game_path_label.configure(text=f"Ruta: {current['path']}")
-      self.play_btn.configure(state="normal")
-      self.remove_btn.configure(state="normal")
+  def actualizar_botones_menu(self, activo):
+    if activo == "biblioteca":
+      self.btn_biblioteca.configure(fg_color="#2563eb")
+      self.btn_tienda.configure(fg_color="#1e293b")
     else:
-      self.game_title.configure(text="Biblioteca vacía")
-      self.game_path_label.configure(
-          text="Pulsa '+ Añadir Juego (.exe)' para agregar tus juegos de Opti."
-      )
-      self.play_btn.configure(state="disabled")
-      self.remove_btn.configure(state="disabled")
+      self.btn_tienda.configure(fg_color="#2563eb")
+      self.btn_biblioteca.configure(fg_color="#1e293b")
 
-  def launch_game(self):
-    if self.selected_index is None:
+  # ==========================================
+  # SECCIÓN 1: BIBLIOTECA (Juegos Instalados)
+  # ==========================================
+  def mostrar_biblioteca(self):
+    self.limpiar_contenedor()
+    self.actualizar_botones_menu("biblioteca")
+
+    titulo = ctk.CTkLabel(
+        self.contenedor, text="Mi Biblioteca", font=("Arial", 24, "bold")
+    )
+    titulo.pack(pady=(20, 10), padx=25, anchor="w")
+
+    scroll = ctk.CTkScrollableFrame(self.contenedor, fg_color="transparent")
+    scroll.pack(fill="both", expand=True, padx=20, pady=5)
+
+    juegos_encontrados = []
+
+    # 1. Buscar juegos instalados desde la Tienda (carpeta "Juegos")
+    if os.path.exists("Juegos"):
+      for carpeta_id in os.listdir("Juegos"):
+        ruta_carpeta = os.path.join("Juegos", carpeta_id)
+        if os.path.isdir(ruta_carpeta):
+          exe = tienda.buscar_ejecutable(ruta_carpeta)
+          if exe:
+            juegos_encontrados.append({
+                "nombre": carpeta_id.replace("_", " ").title(),
+                "ruta_exe": exe,
+                "origen": "Instalado desde Tienda",
+            })
+
+    # 2. Buscar juegos agregados manualmente desde la PC
+    if os.path.exists(ARCHIVO_JUEGOS_MANUALES):
+      try:
+        with open(ARCHIVO_JUEGOS_MANUALES, "r", encoding="utf-8") as f:
+          manuales = json.load(f)
+          for j in manuales:
+            if os.path.exists(j["ruta_exe"]):
+              juegos_encontrados.append({
+                  "nombre": j["nombre"],
+                  "ruta_exe": j["ruta_exe"],
+                  "origen": "Agregado desde PC",
+              })
+      except Exception:
+        pass
+
+    if not juegos_encontrados:
+      ctk.CTkLabel(
+          scroll,
+          text=(
+              "Aún no tienes juegos en tu biblioteca.\nVe a la Tienda para"
+              " descargar o agrega un .exe desde tu PC."
+          ),
+          font=("Arial", 14),
+          text_color="gray",
+      ).pack(pady=50)
       return
-    path = self.games[self.selected_index]["path"]
-    if not os.path.exists(path):
-      messagebox.showerror(
-          "Error", f"No se encontró el archivo:\n{path}"
+
+    for juego in juegos_encontrados:
+      tarjeta = ctk.CTkFrame(scroll, corner_radius=10, fg_color="#1e293b")
+      tarjeta.pack(fill="x", pady=6, padx=5)
+
+      info = ctk.CTkFrame(tarjeta, fg_color="transparent")
+      info.pack(side="left", padx=15, pady=12)
+
+      ctk.CTkLabel(info, text=juego["nombre"], font=("Arial", 16, "bold")).pack(
+          anchor="w"
       )
+      ctk.CTkLabel(
+          info, text=juego["origen"], font=("Arial", 12), text_color="#94a3b8"
+      ).pack(anchor="w")
+
+      btn_jugar = ctk.CTkButton(
+          tarjeta,
+          text="▶ JUGAR",
+          fg_color="#16a34a",
+          hover_color="#15803d",
+          width=120,
+          height=36,
+          font=("Arial", 13, "bold"),
+          command=lambda r=juego["ruta_exe"]: self.ejecutar_juego(r),
+      )
+      btn_jugar.pack(side="right", padx=15, pady=12)
+
+  def agregar_juego_manual(self):
+    ruta_exe = filedialog.askopenfilename(
+        title="Selecciona el .exe del juego",
+        filetypes=[("Ejecutables", "*.exe")],
+    )
+    if not ruta_exe:
       return
+
+    nombre_juego = os.path.splitext(os.path.basename(ruta_exe))[0]
+    lista = []
+    if os.path.exists(ARCHIVO_JUEGOS_MANUALES):
+      with open(ARCHIVO_JUEGOS_MANUALES, "r", encoding="utf-8") as f:
+        lista = json.load(f)
+
+    lista.append({"nombre": nombre_juego, "ruta_exe": ruta_exe})
+    with open(ARCHIVO_JUEGOS_MANUALES, "w", encoding="utf-8") as f:
+      json.dump(lista, f, indent=4)
+
+    self.mostrar_biblioteca()
+
+  def ejecutar_juego(self, ruta_exe):
     try:
-      subprocess.Popen([path], cwd=os.path.dirname(path))
+      subprocess.Popen(ruta_exe, cwd=os.path.dirname(ruta_exe))
     except Exception as e:
-      messagebox.showerror("Error al iniciar", str(e))
+      messagebox.showerror("Error", f"No se pudo abrir el juego:\n{e}")
+
+  # ==========================================
+  # SECCIÓN 2: TIENDA (Catálogo desde GitHub)
+  # ==========================================
+  def mostrar_tienda(self):
+    self.limpiar_contenedor()
+    self.actualizar_botones_menu("tienda")
+
+    titulo = ctk.CTkLabel(
+        self.contenedor,
+        text="Tienda de Juegos Optimizados",
+        font=("Arial", 24, "bold"),
+    )
+    titulo.pack(pady=(20, 10), padx=25, anchor="w")
+
+    scroll = ctk.CTkScrollableFrame(self.contenedor, fg_color="transparent")
+    scroll.pack(fill="both", expand=True, padx=20, pady=5)
+
+    juegos = tienda.obtener_juegos()
+
+    if not juegos:
+      ctk.CTkLabel(
+          scroll,
+          text=(
+              "No se pudo cargar el catálogo.\nVerifica tu enlace Raw en"
+              " tienda.py o tu conexión a internet."
+          ),
+          font=("Arial", 14),
+          text_color="#f87171",
+      ).pack(pady=40)
+      return
+
+    for juego in juegos:
+      tarjeta = ctk.CTkFrame(scroll, corner_radius=10, fg_color="#1e293b")
+      tarjeta.pack(fill="x", pady=8, padx=5)
+
+      info = ctk.CTkFrame(tarjeta, fg_color="transparent")
+      info.pack(side="left", padx=15, pady=12, fill="x", expand=True)
+
+      ctk.CTkLabel(info, text=juego["nombre"], font=("Arial", 16, "bold")).pack(
+          anchor="w"
+      )
+      if "etiqueta" in juego:
+        ctk.CTkLabel(
+            info,
+            text=juego["etiqueta"],
+            text_color="#4ade80",
+            font=("Arial", 12),
+        ).pack(anchor="w")
+
+      barra = ctk.CTkProgressBar(info, width=280)
+      barra.set(0)
+
+      carpeta_juego = os.path.join("Juegos", juego["id"])
+      ruta_exe = os.path.join(carpeta_juego, juego.get("ejecutable", ""))
+      if not os.path.exists(ruta_exe) and os.path.exists(carpeta_juego):
+        ruta_exe = tienda.buscar_ejecutable(carpeta_juego)
+
+      ya_instalado = ruta_exe and os.path.exists(ruta_exe)
+
+      boton = ctk.CTkButton(
+          tarjeta,
+          text="▶ JUGAR" if ya_instalado else "⬇ INSTALAR",
+          fg_color="#16a34a" if ya_instalado else "#2563eb",
+          hover_color="#15803d" if ya_instalado else "#1d4ed8",
+          width=130,
+          height=38,
+          font=("Arial", 13, "bold"),
+      )
+      boton.pack(side="right", padx=15, pady=12)
+
+      def crear_accion(j=juego, b=barra, btn=boton, ex=ruta_exe):
+        def accion():
+          if ex and os.path.exists(ex):
+            self.ejecutar_juego(ex)
+            return
+
+          btn.configure(state="disabled", text="Iniciando...")
+          b.pack(anchor="w", pady=(8, 0))
+
+          def al_progreso(porcentaje):
+            self.after(0, lambda: b.set(porcentaje / 100))
+            self.after(0, lambda: btn.configure(text=f"{porcentaje}%"))
+
+          def al_terminar(nuevo_exe):
+            def refrescar():
+              b.pack_forget()
+              btn.configure(
+                  state="normal",
+                  text="▶ JUGAR",
+                  fg_color="#16a34a",
+                  hover_color="#15803d",
+                  command=lambda: self.ejecutar_juego(nuevo_exe),
+              )
+              messagebox.showinfo(
+                  "¡Instalado!", f"{j['nombre']} ya está listo en tu Biblioteca."
+              )
+
+            self.after(0, refrescar)
+
+          def al_error(msg):
+            def restaurar():
+              b.pack_forget()
+              btn.configure(state="normal", text="Reintentar")
+              messagebox.showerror(
+                  "Error", f"Fallo al instalar {j['nombre']}:\n{msg}"
+              )
+
+            self.after(0, restaurar)
+
+          tienda.instalar_juego(j, al_progreso, al_terminar, al_error)
+
+        return accion
 
 
-if __name__ == "__main__":
-  app = OptiProjectsLauncher()
-  app.mainloop()
