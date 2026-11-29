@@ -6,7 +6,7 @@ import py7zr
 import requests
 
 # Pega aquí el link Raw de tu catalogo.json en GitHub
-URL_CATALOGO = "PEGA_AQUI_TU_LINK_RAW_DE_GITHUB"
+URL_CATALOGO = "https://raw.githubusercontent.com/santi-hashed/optiprojects-launcher/refs/heads/main/catalogo.json"
 
 
 def obtener_juegos():
