@@ -1,8 +1,8 @@
 import os
 import re
-import subprocess
 import threading
 import zipfile
+import py7zr
 import requests
 
 # Pega aquí el link Raw de tu catalogo.json en GitHub
@@ -45,7 +45,7 @@ def buscar_ejecutable(carpeta):
 
 
 def instalar_juego(juego, al_progreso, al_terminar, al_error=None):
-  """Descarga y extrae el juego en segundo plano."""
+  """Descarga y extrae el juego (.7z o .zip) en segundo plano."""
 
   def tarea():
     try:
@@ -66,18 +66,21 @@ def instalar_juego(juego, al_progreso, al_terminar, al_error=None):
           for trozo in r.iter_content(chunk_size=8192):
             if trozo:
               f.write(trozo)
-              descargado += len(bloque := trozo)
+              descargado += len(trozo)
               if total > 0:
                 al_progreso(int((descargado / total) * 100))
 
-      # 2. Extraer (ZIP nativo o 7za.exe para RAR/7z)
-      if zipfile.is_zipfile(archivo_temp):
+      # 2. Extraer automáticamente (.7z o .zip) sin programas externos
+      if py7zr.is_7zfile(archivo_temp):
+        with py7zr.SevenZipFile(archivo_temp, mode="r") as archivo_7z:
+          archivo_7z.extractall(path=carpeta_juego)
+      elif zipfile.is_zipfile(archivo_temp):
         with zipfile.ZipFile(archivo_temp, "r") as z:
           z.extractall(carpeta_juego)
-      elif os.path.exists("7za.exe"):
-        subprocess.run(
-            ["7za.exe", "x", archivo_temp, f"-o{carpeta_juego}", "-y"],
-            creationflags=subprocess.CREATE_NO_WINDOW,
+      else:
+        raise ValueError(
+            "El archivo descargado no es un .7z ni .zip válido (revisa el link"
+            " de MediaFire)."
         )
 
       # 3. Limpiar temporal y localizar el .exe
