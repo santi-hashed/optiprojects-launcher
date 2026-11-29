@@ -1,11 +1,14 @@
+from io import BytesIO
 import json
 import os
 import subprocess
+import threading
 from tkinter import filedialog, messagebox
 import customtkinter as ctk
+from PIL import Image
+import requests
 import tienda  # Asegúrate de tener tienda.py en la misma carpeta
 
-# Configuración visual general
 ctk.set_appearance_mode("Dark")
 ctk.set_default_color_theme("blue")
 
@@ -21,11 +24,10 @@ class LauncherApp(ctk.CTk):
     self.geometry("950x600")
     self.minsize(800, 500)
 
-    # Configurar cuadrícula principal (Barra lateral izquierda + Contenido derecha)
     self.grid_columnconfigure(1, weight=1)
     self.grid_rowconfigure(0, weight=1)
 
-    # --- BARRA LATERAL (MENÚ) ---
+    # --- BARRA LATERAL ---
     self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0)
     self.sidebar.grid(row=0, column=0, sticky="nsew")
     self.sidebar.grid_rowconfigure(4, weight=1)
@@ -65,11 +67,10 @@ class LauncherApp(ctk.CTk):
     )
     self.btn_agregar_pc.grid(row=5, column=0, padx=20, pady=20, sticky="ew")
 
-    # --- CONTENEDOR PRINCIPAL DERECHO ---
+    # --- CONTENEDOR DERECHO ---
     self.contenedor = ctk.CTkFrame(self, corner_radius=0, fg_color="#0f172a")
     self.contenedor.grid(row=0, column=1, sticky="nsew")
 
-    # Iniciar mostrando la Biblioteca
     self.mostrar_biblioteca()
 
   def limpiar_contenedor(self):
@@ -84,8 +85,33 @@ class LauncherApp(ctk.CTk):
       self.btn_tienda.configure(fg_color="#2563eb")
       self.btn_biblioteca.configure(fg_color="#1e293b")
 
+  def cargar_caratula_en_segundo_plano(self, appid, label_destino):
+    """Descarga la portada oficial desde Steam sin trabar la ventana."""
+    if not appid:
+      return
+
+    def tarea():
+      url = f"https://steamstatic.com{appid}/header.jpg"
+      try:
+        r = requests.get(url, timeout=6)
+        if r.status_code == 200:
+          img_pil = Image.open(BytesIO(r.content))
+          ctk_img = ctk.CTkImage(
+              light_image=img_pil, dark_image=img_pil, size=(160, 75)
+          )
+
+          def aplicar():
+            if label_destino.winfo_exists():
+              label_destino.configure(image=ctk_img, text="")
+
+          self.after(0, aplicar)
+      except Exception:
+        pass
+
+    threading.Thread(target=tarea, daemon=True).start()
+
   # ==========================================
-  # SECCIÓN 1: BIBLIOTECA (Juegos Instalados)
+  # SECCIÓN 1: BIBLIOTECA
   # ==========================================
   def mostrar_biblioteca(self):
     self.limpiar_contenedor()
@@ -101,7 +127,6 @@ class LauncherApp(ctk.CTk):
 
     juegos_encontrados = []
 
-    # 1. Buscar juegos instalados desde la Tienda (carpeta "Juegos")
     if os.path.exists("Juegos"):
       for carpeta_id in os.listdir("Juegos"):
         ruta_carpeta = os.path.join("Juegos", carpeta_id)
@@ -114,7 +139,6 @@ class LauncherApp(ctk.CTk):
                 "origen": "Instalado desde Tienda",
             })
 
-    # 2. Buscar juegos agregados manualmente desde la PC
     if os.path.exists(ARCHIVO_JUEGOS_MANUALES):
       try:
         with open(ARCHIVO_JUEGOS_MANUALES, "r", encoding="utf-8") as f:
@@ -194,7 +218,7 @@ class LauncherApp(ctk.CTk):
       messagebox.showerror("Error", f"No se pudo abrir el juego:\n{e}")
 
   # ==========================================
-  # SECCIÓN 2: TIENDA (Catálogo desde GitHub)
+  # SECCIÓN 2: TIENDA
   # ==========================================
   def mostrar_tienda(self):
     self.limpiar_contenedor()
@@ -227,6 +251,21 @@ class LauncherApp(ctk.CTk):
     for juego in juegos:
       tarjeta = ctk.CTkFrame(scroll, corner_radius=10, fg_color="#1e293b")
       tarjeta.pack(fill="x", pady=8, padx=5)
+
+      # Espacio para la carátula de Steam (si tiene steam_appid en el JSON)
+      appid = juego.get("steam_appid", "")
+      if appid:
+        lbl_img = ctk.CTkLabel(
+            tarjeta,
+            text="Cargando...",
+            width=160,
+            height=75,
+            fg_color="#0f172a",
+            corner_radius=6,
+            font=("Arial", 10),
+        )
+        lbl_img.pack(side="left", padx=(12, 0), pady=10)
+        self.cargar_caratula_en_segundo_plano(appid, lbl_img)
 
       info = ctk.CTkFrame(tarjeta, fg_color="transparent")
       info.pack(side="left", padx=15, pady=12, fill="x", expand=True)
@@ -274,36 +313,5 @@ class LauncherApp(ctk.CTk):
 
           def al_progreso(porcentaje):
             self.after(0, lambda: b.set(porcentaje / 100))
-            self.after(0, lambda: btn.configure(text=f"{porcentaje}%"))
-
-          def al_terminar(nuevo_exe):
-            def refrescar():
-              b.pack_forget()
-              btn.configure(
-                  state="normal",
-                  text="▶ JUGAR",
-                  fg_color="#16a34a",
-                  hover_color="#15803d",
-                  command=lambda: self.ejecutar_juego(nuevo_exe),
-              )
-              messagebox.showinfo(
-                  "¡Instalado!", f"{j['nombre']} ya está listo en tu Biblioteca."
-              )
-
-            self.after(0, refrescar)
-
-          def al_error(msg):
-            def restaurar():
-              b.pack_forget()
-              btn.configure(state="normal", text="Reintentar")
-              messagebox.showerror(
-                  "Error", f"Fallo al instalar {j['nombre']}:\n{msg}"
-              )
-
-            self.after(0, restaurar)
-
-          tienda.instalar_juego(j, al_progreso, al_terminar, al_error)
-
-        return accion
 
 
