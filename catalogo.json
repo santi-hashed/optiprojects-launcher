@@ -1,0 +1,26 @@
+[
+  {
+    "id": "juego_1",
+    "nombre": "Tomb Raider: 2013",
+    "steam_appid": "203160",
+    "etiqueta": "Nuevo - Mes 1",
+    "url_descarga": "https://download2392.mediafire.com/i59w0q90wumgv_3lUW6z6Ci428ts15q8im2wHQeYWjMdD1S-ckCcfx2gEu7kEzaC3u7QbOGZN4UKI5ra26hNck-4CStHBUdzhaVj-leBrbS3UbZOLefm9JGaY-xCbCf-mE_WAcMNFs81n2Xcd92JUkgEyFa6Ah5HAk-JFGaGGoBI-w/0iddf1zy4jyyww4/GTA+SA+Opti+V3.1.7z",
+    "ejecutable": ""
+  },
+  {
+    "id": "juego_2",
+    "nombre": "Grand Theft Auto: San Andreas",
+    "steam_appid": "12120",
+    "etiqueta": "Nuevo - Mes 1",
+    "url_descarga": "https://download2449.mediafire.com/csb9oqpn389gdPqc_g55o5PJVTgptj3tFl-dG6L9korKEaWqus_6IxZFOlzcGnjkPhOoA4x3dBKheJOR_HcOkCoeI5WSaz-opXO9M16cWpBwp_Ne43Buu0jLsgXWacJnORMRj22Bmf9wQLNsUmXbhJJ-FzV99jC35hbcLVLVcDitAQ/mpfmgh80c6jxrdn/Tomb+Raider+2013+Opti+V2.7z",
+    "ejecutable": ""
+  },
+  {
+    "id": "juego_3",
+    "nombre": "Need For Speed: Most Wanted 2005",
+    "steam_appid": "1262560",
+    "etiqueta": "Nuevo - Mes 1",
+    "url_descarga": "https://download2351.mediafire.com/g0arjq78dngg7HLpPuhlW8aStPit4q-fuBBWea38Hc54R-jME7o1bldx_frio0CRpT9QLTVvfWcl7dOyCplw7ReHqjJjGD3XuiKJaVmLer3yYY_i_FZSJ1tpeReG8JQP6gtE5UhiS-HA80XFh4bdJgFjx4-k007ldEuBvl60hQrn5g/m6frhu8rauckr7j/Need+for+Speed+Most+Wanted+Opti+V2.7z",
+    "ejecutable": ""
+  }
+]
