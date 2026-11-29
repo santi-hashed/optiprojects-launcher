@@ -1,0 +1,23 @@
+name: Compilar OptiProjects Launcher
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar dependencias y compilar
+        run: |
+          pip install customtkinter pyinstaller
+          pyinstaller --noconsole --onefile --name "OptiProjects Launcher" main.py
+      - name: Subir ejecutable listo
+        uses: actions/upload-artifact@v4
+        with:
+          name: OptiProjects-Launcher-Windows
+          path: dist/OptiProjects Launcher.exe
