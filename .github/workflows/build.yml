@@ -14,8 +14,8 @@ jobs:
           python-version: '3.11'
       - name: Instalar dependencias y compilar
         run: |
-          pip install customtkinter pyinstaller
-          pyinstaller --noconsole --onefile --name "OptiProjects Launcher" main.py
+          pip install customtkinter requests pillow py7zr pyinstaller
+          pyinstaller --noconsole --onefile --collect-all customtkinter --name "OptiProjects Launcher" main.py
       - name: Subir ejecutable listo
         uses: actions/upload-artifact@v4
         with:
