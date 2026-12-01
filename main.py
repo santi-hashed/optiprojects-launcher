@@ -313,5 +313,14 @@ class LauncherApp(ctk.CTk):
 
           def al_progreso(porcentaje):
             self.after(0, lambda: b.set(porcentaje / 100))
+if __name__ == "__main__":
+  try:
+    app = OptiProjectsLauncher()
+    app.mainloop()
+  except Exception:
+    import traceback
+    from tkinter import messagebox
+    messagebox.showerror("Error al iniciar", traceback.format_exc())
+
 
 
